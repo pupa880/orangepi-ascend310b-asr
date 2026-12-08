@@ -68,3 +68,4 @@ python cohere-transcribe-2/acl_cohere.py sample.wav --language zh --timestamps
 ## 协议与致谢
 * 本仓库代码采用 **Apache License 2.0** 开源（详见 [LICENSE](./LICENSE)）。
 * 感谢上游开源模型团队：[Cohere Labs](https://huggingface.co/CohereLabs/cohere-transcribe-2.0)（Apache 2.0）、[Alibaba Qwen](https://huggingface.co/Qwen/Qwen3-ForcedAligner-0.6B)（Apache 2.0）、[OpenAI / SYSTRAN faster-whisper](https://github.com/SYSTRAN/faster-whisper)（MIT）。
+* 友链：[linux.do](https://linux.do)

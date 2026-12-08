@@ -16,7 +16,7 @@
 
 | 目录 | 上游模型 | 类型 | 参数量 | NPU 显存占用 | 实测速度 | 确定性 | 模型下载 / 部署说明 |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :--- |
-| [`cohere-transcribe-2-nano`](./cohere-transcribe-2-nano/) | `CohereLabs/cohere-transcribe-2.0-nano` | 多语种 ASR + 原生词级时间戳 | 0.456B | **~1.55 GiB**（权重+Workspace） | **4.58x–5.06x 实时**；5 分钟字幕 **3.94x**（不含加载） | 英文双次一致 | [导出 / 编译 / uv 部署](./cohere-transcribe-2-nano/README.md) |
+| [`cohere-transcribe-2-nano`](./cohere-transcribe-2-nano/) | `CohereLabs/cohere-transcribe-2.0-nano` | 多语种 ASR + 原生词级时间戳 | 0.456B | **~1.55 GiB**（权重+Workspace） | **4.58x–5.06x 实时**；5 分钟字幕 **3.94x**（不含加载） | 英文双次一致 | [pupa-880/cohere-transcribe-2.0-nano-ascend310b1](https://huggingface.co/pupa-880/cohere-transcribe-2.0-nano-ascend310b1) |
 | [`cohere-transcribe-2`](./cohere-transcribe-2/) | `CohereLabs/cohere-transcribe-2.0` | 多语种 ASR + 原生 10ms 时间戳 | 2.0B | **5.31 GiB** | **2.0x–2.6x 实时**（长音频 2.2x+） | 逐比特一致 | [pupa-880/cohere-transcribe-2.0-ascend310b1](https://huggingface.co/pupa-880/cohere-transcribe-2.0-ascend310b1) |
 | [`qwen3-forced-aligner-0.6b`](./qwen3-forced-aligner-0.6b/) | `Qwen/Qwen3-ForcedAligner-0.6B` | 多语种词级强制对齐 | 0.6B | **2.94 GiB** | **8.5x 实时**（RTF `0.118`） | 逐比特一致 | [pupa-880/qwen3-forced-aligner-0.6b-ascend310b1](https://huggingface.co/pupa-880/qwen3-forced-aligner-0.6b-ascend310b1) |
 | [`whisper-large-v3-turbo`](./whisper-large-v3-turbo/) | `openai/whisper-large-v3-turbo` | 多语种 ASR（`faster-whisper` 兼容） | 0.8B | ~11 GiB | **1.69x 实时**（`beam=1`） | 逐比特一致 | [pupa-880/whisper-large-v3-turbo-ascend310b1](https://huggingface.co/pupa-880/whisper-large-v3-turbo-ascend310b1) |
@@ -45,13 +45,17 @@ Nano 的中 / 日 / 英各一条样本均与独立 FP32 基准逐 token 一致�
 
 ## 快速开始（开箱即用）
 
-Nano 尚未发布预编译模型，需先按 [Nano README](./cohere-transcribe-2-nano/README.md) 导出和编译，再在板端执行：
+Nano 已提供 **Ascend310B1 + CANN 8.5.0** 预编译模型，发布包内含完整运行时。板端安装 uv、Hugging Face CLI、CANN 和 FFmpeg 后，可直接下载运行：
 
 ```bash
-cd cohere-transcribe-2-nano
+hf download pupa-880/cohere-transcribe-2.0-nano-ascend310b1 \
+  --local-dir ./models/cohere-transcribe-2.0-nano
+cd models/cohere-transcribe-2.0-nano
 uv sync --locked --python /usr/bin/python3.10
 bash run.sh /path/to/audio.wav --language zh --timestamps
 ```
+
+模型来源、验证范围及从零导出编译方法见 [Nano README](./cohere-transcribe-2-nano/README.md)。
 
 以下以已发布预编译模型的 Cohere 2B 为例：
 

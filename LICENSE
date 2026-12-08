@@ -19,5 +19,6 @@ limitations under the License.
 ---
 Third-Party Model Licenses & Attributions:
 - CohereLabs/cohere-transcribe-2.0: Apache License 2.0 (Cohere / Cohere Labs)
+- CohereLabs/cohere-transcribe-2.0-nano: Apache License 2.0 (Cohere / Cohere Labs)
 - Qwen/Qwen3-ForcedAligner-0.6B: Apache License 2.0 (Alibaba Qwen Team)
 - openai/whisper-large-v3-turbo: MIT License (OpenAI)

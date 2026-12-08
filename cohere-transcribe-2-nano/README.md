@@ -12,7 +12,7 @@
 * **支持 14 语种**：`zh`、`ja`、`en`、`ko`、`vi`、`ar`、`de`、`el`、`es`、`fr`、`it`、`nl`、`pl`、`pt`；支持自动语种检测、`verbatim` / `clean` 转写模式和长音频切块。
 * **uv 管理板端依赖**：Python 3.10，版本记录在 `pyproject.toml` / `uv.lock`。导出环境另需 Python 3.11+。
 
-Nano 复用相邻 `../cohere-transcribe-2/` 的算子和运行时，部署时须保留两个目录的相对位置。生成的 `runtime_config.json` 记录 Nano 图布局，必须与模型一起部署。同一实例的图共享 Workspace，需顺序执行。
+源码版 Nano 复用相邻 `../cohere-transcribe-2/` 的算子和运行时，使用源码部署时须保留两个目录的相对位置；Hugging Face 预编译发布包已打包完整运行时，可独立使用。生成的 `runtime_config.json` 记录 Nano 图布局，必须与模型一起部署。同一实例的图共享 Workspace，需顺序执行。
 
 ## 310B1 真机实测数据（CANN 8.5.0）
 
@@ -29,27 +29,23 @@ Nano 复用相邻 `../cohere-transcribe-2/` 的算子和运行时，部署时须
 
 ## 开箱即用（板端）
 
-Nano 预编译模型尚未发布，先按下一节导出并编译。以下命令在仓库根目录执行，将 `BOARD` 替换为自己的 SSH 地址或别名：
+预编译模型：[**pupa-880/cohere-transcribe-2.0-nano-ascend310b1**](https://huggingface.co/pupa-880/cohere-transcribe-2.0-nano-ascend310b1)，验证目标为 **Ascend310B1 + CANN 8.5.0**。板端需安装 uv、Hugging Face CLI、CANN 和 FFmpeg。
 
-1. 将运行代码与资产复制到板子，无需复制上游权重或 ONNX：
+1. 下载预编译 `.om`、运行必需资产和完整推理代码，无需下载上游原始权重或安装导出依赖：
    ```bash
-   BOARD=user@board-host
-   ssh "$BOARD" 'mkdir -p ~/orangepi-ascend310b-asr/cohere-transcribe-2 ~/orangepi-ascend310b-asr/cohere-transcribe-2-nano'
-   scp cohere-transcribe-2/{acl_cohere.py,cohere_preprocess.py} \
-     "$BOARD":orangepi-ascend310b-asr/cohere-transcribe-2/
-   scp -r cohere-transcribe-2-nano/{acl_cohere.py,run.sh,pyproject.toml,uv.lock,.python-version,config.json,tokenizer.json,runtime_config.json,alignment_tokenizer,embed_tokens_fp16.npy,alignment_head.npz,om} \
-     "$BOARD":orangepi-ascend310b-asr/cohere-transcribe-2-nano/
+   hf download pupa-880/cohere-transcribe-2.0-nano-ascend310b1 \
+     --local-dir ./models/cohere-transcribe-2.0-nano
    ```
-2. 在已安装 uv、CANN 和 FFmpeg 的板子上运行：
+2. 安装板端依赖并运行：
    ```bash
-   cd ~/orangepi-ascend310b-asr/cohere-transcribe-2-nano
+   cd models/cohere-transcribe-2.0-nano
    uv sync --locked --python /usr/bin/python3.10
    bash run.sh /path/to/audio.wav --language zh --timestamps --json-out result.json
    # 也支持 --language ja / en，省略语言自动检测；--mode clean 清理口头语
    # --max-chunk-s 默认 20s、最大 35s；--timestamps --ctc-only 使用 80ms CTC 对齐
    ```
-   `run.sh` 自动加载 CANN 并使用 `uv run --locked`。可用 `CANN_ENV` 指定其他环境脚本，或用 `COHERE_PYTHON` 指定已有解释器。`uv.lock` 使用公开包镜像地址。读取视频、重采样或缺少 SoundFile 时使用 FFmpeg。
-3. 连续处理多个文件时复用同一个引擎。加载 CANN 环境后，在 Nano 目录通过 `uv run --locked python` 调用：
+   发布包自带 `acl_cohere.py` 和 `cohere_preprocess.py`，不依赖相邻的 2B 目录。`run.sh` 自动加载 CANN 并使用 `uv run --locked`；可用 `CANN_ENV` 指定其他环境脚本，或用 `COHERE_PYTHON` 指定已有解释器。`uv.lock` 使用公开包镜像地址，包内 `SHA256SUMS` 可用于校验文件。
+3. 连续处理多个文件时复用同一个引擎。加载 CANN 环境后，在发布包目录通过 `uv run --locked python` 调用：
    ```python
    from pathlib import Path
    from acl_cohere import CohereTranscribeAscend
@@ -106,6 +102,8 @@ Nano 预编译模型尚未发布，先按下一节导出并编译。以下命令
      --backend acl --quick --report logs/board.json
    ```
    `--quick` 对三种语言各运行一次，仅重复英文；去掉该参数可重复全部三种语言。默认只对照官方 FP32 文本和 token，检查时间戳有效性与重复一致性。若导出环境安装了匹配版本的 torchaudio，可在生成基准时添加 `--reference-timestamps`，再统计官方时间戳边界误差。
+
+自编译部署需保留源码中的 Nano / 2B 两个目录关系，并复制 `om/`、`config.json`、`runtime_config.json`、`tokenizer.json`、`alignment_tokenizer/`、`embed_tokens_fp16.npy` 和 `alignment_head.npz` 到板端 Nano 目录。预编译仓库仅分发转换后的模型和运行资产；上游原始权重仍从 Cohere 官方仓库获取。
 
 权重、编译产物、音频、生成的分词资产、虚拟环境、日志和 `.work/` 临时脚本均由仓库 `.gitignore` 排除。
 

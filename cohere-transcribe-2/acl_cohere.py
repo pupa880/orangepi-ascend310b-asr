@@ -656,10 +656,13 @@ class CohereTranscribeAscend:
         max_new_tokens: int = 448,
         timestamps: bool = False,
         use_boundary_head: bool = True,
+        max_chunk_s: float = 20.0,
     ) -> dict[str, Any]:
         wav = load_audio_16k_mono(audio) if isinstance(audio, str) else np.asarray(audio, dtype=np.float32)
         total_audio_s = len(wav) / SAMPLE_RATE
-        chunks = split_audio_chunks_energy(wav)
+        clip_s = max(2.0, min(float(max_chunk_s), 35.0))
+        search_s = min(5.0, clip_s * 0.25)
+        chunks = split_audio_chunks_energy(wav, max_audio_clip_s=clip_s, overlap_chunk_second=search_s)
 
         t0 = time.time()
         chunk_results = []
@@ -726,6 +729,7 @@ def main():
     ap.add_argument("--device-id", type=int, default=0)
     ap.add_argument("--language", default=None, help="Language code (zh, ja, en, ...) or omit for auto")
     ap.add_argument("--mode", choices=["verbatim", "clean"], default="verbatim")
+    ap.add_argument("--max-chunk-s", type=float, default=20.0, help="Max chunk duration in seconds (<=35; 15-20s improves CJK punctuation)")
     ap.add_argument("--timestamps", action="store_true", help="Compute native 10ms/80ms word timestamps")
     ap.add_argument("--ctc-only", action="store_true", help="Use 80ms CTC timestamps only (skip 10ms boundary head)")
     ap.add_argument("--json-out", default=None, help="Optional JSON output path")
@@ -743,6 +747,7 @@ def main():
             transcript_mode=args.mode,
             timestamps=args.timestamps,
             use_boundary_head=not args.ctc_only,
+            max_chunk_s=args.max_chunk_s,
         )
         print(f"Load: {engine.load_seconds:.2f}s | Mem: {engine.backend.memory_stats}")
         print(f"Stats: {res['stats']}")

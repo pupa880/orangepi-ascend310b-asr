@@ -33,7 +33,7 @@ def verify_onnx_vs_pytorch():
     with CohereTranscribeAscend(MODEL_HOME, backend="onnx", load_alignment_head=True) as engine:
         for lang in ("en", "ja", "zh"):
             wav_path = os.path.join(WEIGHTS_DIR, "tests/audio", refs[lang]["file"])
-            res = engine.transcribe(wav_path, language=lang, transcript_mode="verbatim", timestamps=True)
+            res = engine.transcribe(wav_path, language=lang, transcript_mode="verbatim", timestamps=True, max_chunk_s=35.0)
             chunk0 = res["chunks"][0]
             tok_exact = chunk0["token_ids"] == refs[lang]["token_ids"]
             txt_exact = res["text"] == refs[lang]["text"]

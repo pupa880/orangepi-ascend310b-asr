@@ -27,8 +27,8 @@
 2. 执行推理：
    ```bash
    source /usr/local/Ascend/ascend-toolkit/set_env.sh
-   python acl_cohere.py sample.wav --language zh --timestamps --mode verbatim
-   # 也支持 --language ja / en 或不传 --language 自动检测
+   python acl_cohere.py sample.wav --language zh --timestamps --mode verbatim --max-chunk-s 20
+   # 也支持 --language ja / en 或不传 --language 自动检测；--max-chunk-s 默认 20s（<=35s），可显著提升长段中文标点稳定性
    ```
 
 ## 从零复现（x86_64 导出 ONNX + ATC 交叉编译）

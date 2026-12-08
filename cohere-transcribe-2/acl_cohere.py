@@ -73,6 +73,26 @@ def _check_ret(ret: int, msg: str):
         raise RuntimeError(f"ACL error {ret} in {msg}")
 
 
+def _runtime_layout(model_home: str) -> dict:
+    """Exported layout, defaulting to 2B. Legacy h_l24 names mean the configured
+    boundary tap, which is block 18 for Nano and block 24 for 2B.
+    """
+    path = os.path.join(model_home, "runtime_config.json")
+    if os.path.exists(path):
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    return {
+        "encoder_hidden_size": 1280,
+        "ctc_stage": 1,
+        "boundary_stage": 3,
+        "decoder_layers": 8,
+        "decoder_kv_heads": 4,
+        "decoder_head_dim": 128,
+        "decoder_rope_theta": 10000.0,
+        "vocab_size": 16384,
+    }
+
+
 # ---------------------------------------------------------------------------
 # Pure pyacl backend (Ascend 310B1)
 # ---------------------------------------------------------------------------
@@ -175,12 +195,13 @@ class _AclBackend:
     ACL_MEMCPY_D2H = 2
     ACL_MEMCPY_D2D = 3
 
-    def __init__(self, om_dir: str, device_id: int = 0, acl_module=None):
+    def __init__(self, om_dir: str, device_id: int = 0, acl_module=None, layout: dict | None = None):
         if acl_module is None:
             import acl as acl_module
         self.acl = acl_module
         self.device_id = device_id
         self.om_dir = om_dir
+        self.layout = layout or _runtime_layout(os.path.dirname(om_dir))
         self._closed = False
         self._owned_ptrs: list[int] = []
         self.models: dict[str, _AclSharedModel] = {}
@@ -227,7 +248,8 @@ class _AclBackend:
         # 3. Allocate shared zero-copy IO device buffers
         m0 = self.models["enc_p0"]
         m1 = self.models["enc_p1"]
-        m3 = self.models["enc_p3"]
+        m_ctc = self.models[f"enc_p{self.layout['ctc_stage']}"]
+        m_boundary = self.models[f"enc_p{self.layout['boundary_stage']}"]
         m5 = self.models["enc_p5"]
         md = self.models["dec_step"]
 
@@ -242,8 +264,8 @@ class _AclBackend:
         # Ping-pong encoder hidden states + alignment taps
         self.buf_h_a = self._malloc(m0.out_sizes[0], "h_a")
         self.buf_h_b = self._malloc(m1.out_sizes[0], "h_b")
-        self.buf_h_l8 = self._malloc(m1.out_sizes[1], "h_l8")
-        self.buf_h_l24 = self._malloc(m3.out_sizes[1], "h_l24")
+        self.buf_h_l8 = self._malloc(m_ctc.out_sizes[1], "h_ctc")
+        self.buf_h_l24 = self._malloc(m_boundary.out_sizes[1], "h_boundary")
 
         # Precomputed decoder cross-KV (output of enc_p5, direct input to dec_step)
         self.buf_cross_k = self._malloc(m5.out_sizes[0], "cross_k")
@@ -269,22 +291,17 @@ class _AclBackend:
             [self.buf_mel, self.buf_sub1, self.buf_sub2, self.buf_sub3, self.buf_enc_am, self.buf_enc_cm],
             [self.buf_h_a],
         )
-        self.models["enc_p1"].bind(
-            [self.buf_h_a, self.buf_enc_am, self.buf_enc_cm],
-            [self.buf_h_b, self.buf_h_l8],
-        )
-        self.models["enc_p2"].bind(
-            [self.buf_h_b, self.buf_enc_am, self.buf_enc_cm],
-            [self.buf_h_a],
-        )
-        self.models["enc_p3"].bind(
-            [self.buf_h_a, self.buf_enc_am, self.buf_enc_cm],
-            [self.buf_h_b, self.buf_h_l24],
-        )
-        self.models["enc_p4"].bind(
-            [self.buf_h_b, self.buf_enc_am, self.buf_enc_cm],
-            [self.buf_h_a],
-        )
+        for stage in range(1, 5):
+            source = self.buf_h_a if stage % 2 else self.buf_h_b
+            target = self.buf_h_b if stage % 2 else self.buf_h_a
+            outputs = [target]
+            if stage == self.layout["ctc_stage"]:
+                outputs.append(self.buf_h_l8)
+            if stage == self.layout["boundary_stage"]:
+                outputs.append(self.buf_h_l24)
+            self.models[f"enc_p{stage}"].bind(
+                [source, self.buf_enc_am, self.buf_enc_cm], outputs
+            )
         self.models["enc_p5"].bind(
             [self.buf_h_a, self.buf_enc_am, self.buf_enc_cm],
             [self.buf_cross_k, self.buf_cross_v],
@@ -311,9 +328,10 @@ class _AclBackend:
         self.io_dtype = np.float32 if io_dt_code == 0 else np.float16
 
         # Reusable host buffers for D2H
-        self._host_logits = np.empty((1, 16384), dtype=self.io_dtype)
-        self._host_h_l8 = np.empty((1, T_ENC, 1280), dtype=self.io_dtype)
-        self._host_h_l24 = np.empty((1, T_ENC, 1280), dtype=self.io_dtype)
+        self._host_logits = np.empty((1, self.layout["vocab_size"]), dtype=self.io_dtype)
+        tap_shape = (1, T_ENC, self.layout["encoder_hidden_size"])
+        self._host_h_l8 = np.empty(tap_shape, dtype=self.io_dtype)
+        self._host_h_l24 = np.empty(tap_shape, dtype=self.io_dtype)
 
     def _malloc(self, size: int, name: str) -> int:
         ptr, ret = self.acl.rt.malloc(size, 0)
@@ -427,8 +445,10 @@ class _AclBackend:
 class _OnnxBackend:
     """Runs the exact same 7 ONNX graphs on CPU via onnxruntime."""
 
-    def __init__(self, onnx_dir: str, num_threads: int = 8):
+    def __init__(self, onnx_dir: str, num_threads: int = 8, layout: dict | None = None):
         import onnxruntime as ort
+
+        self.layout = layout or _runtime_layout(os.path.dirname(onnx_dir))
 
         opts = ort.SessionOptions()
         opts.intra_op_num_threads = num_threads
@@ -437,8 +457,9 @@ class _OnnxBackend:
         for name in _AclBackend.MODEL_NAMES:
             p = os.path.join(onnx_dir, f"{name}.onnx")
             self.sessions[name] = ort.InferenceSession(p, sess_options=opts, providers=["CPUExecutionProvider"])
-        self.self_k = np.zeros((MAX_DEC_LEN, 8, 4, 128), dtype=np.float32)
-        self.self_v = np.zeros((MAX_DEC_LEN, 8, 4, 128), dtype=np.float32)
+        cache_shape = (MAX_DEC_LEN, self.layout["decoder_layers"], self.layout["decoder_kv_heads"], self.layout["decoder_head_dim"])
+        self.self_k = np.zeros(cache_shape, dtype=np.float32)
+        self.self_v = np.zeros(cache_shape, dtype=np.float32)
         self.cross_k = None
         self.cross_v = None
         self.cross_am = None
@@ -459,10 +480,16 @@ class _OnnxBackend:
                 "enc_conv_mask": cm,
             },
         )
-        h, h_l8 = self.sessions["enc_p1"].run(None, {"h_in": h, "enc_attn_mask": am, "enc_conv_mask": cm})
-        (h,) = self.sessions["enc_p2"].run(None, {"h_in": h, "enc_attn_mask": am, "enc_conv_mask": cm})
-        h, h_l24 = self.sessions["enc_p3"].run(None, {"h_in": h, "enc_attn_mask": am, "enc_conv_mask": cm})
-        (h,) = self.sessions["enc_p4"].run(None, {"h_in": h, "enc_attn_mask": am, "enc_conv_mask": cm})
+        taps = {}
+        for stage in range(1, 5):
+            outputs = self.sessions[f"enc_p{stage}"].run(
+                None, {"h_in": h, "enc_attn_mask": am, "enc_conv_mask": cm}
+            )
+            h = outputs[0]
+            if stage in (self.layout["ctc_stage"], self.layout["boundary_stage"]):
+                taps[stage] = outputs[1]
+        h_l8 = taps[self.layout["ctc_stage"]]
+        h_l24 = taps[self.layout["boundary_stage"]]
         self.cross_k, self.cross_v = self.sessions["enc_p5"].run(
             None, {"h_in": h, "enc_attn_mask": am, "enc_conv_mask": cm}
         )
@@ -522,6 +549,7 @@ class CohereTranscribeAscend:
     ):
         self.model_home = model_home
         self.backend_name = backend
+        self.layout = _runtime_layout(model_home)
         self.tokenizer = CohereTokenizer(model_home)
 
         emb_path = os.path.join(model_home, "embed_tokens_fp16.npy")
@@ -535,17 +563,19 @@ class CohereTranscribeAscend:
         t0 = time.time()
         if backend == "acl":
             om_dir = os.path.join(model_home, "om")
-            self.backend = _AclBackend(om_dir, device_id=device_id, acl_module=acl_module)
+            self.backend = _AclBackend(om_dir, device_id=device_id, acl_module=acl_module, layout=self.layout)
             self._dtype = self.backend.io_dtype
         elif backend == "onnx":
             onnx_dir = os.path.join(model_home, "onnx")
-            self.backend = _OnnxBackend(onnx_dir)
+            self.backend = _OnnxBackend(onnx_dir, layout=self.layout)
             self._dtype = np.float32
         else:
             raise ValueError(f"Unknown backend: {backend!r}")
         self.load_seconds = round(time.time() - t0, 3)
 
-        self.cos_table, self.sin_table = build_decoder_rope_tables(MAX_DEC_LEN, 128, 10000.0, dtype=self._dtype)
+        self.cos_table, self.sin_table = build_decoder_rope_tables(
+            MAX_DEC_LEN, self.layout["decoder_head_dim"], self.layout["decoder_rope_theta"], dtype=self._dtype
+        )
         # Prebuild self_attn_mask table for all steps [MAX_DEC_LEN, 1, 1, MAX_DEC_LEN + 1]
         self.self_masks = np.full((MAX_DEC_LEN, 1, 1, MAX_DEC_LEN + 1), -10000.0, dtype=self._dtype)
         for s in range(MAX_DEC_LEN):
@@ -581,7 +611,7 @@ class CohereTranscribeAscend:
         logits = None
         # Feed prompt tokens one by one
         for i, tid in enumerate(prompt_ids):
-            emb = np.ascontiguousarray(self.embed_table[tid].reshape(1, 1, 1024), dtype=self._dtype)
+            emb = np.ascontiguousarray(self.embed_table[tid].reshape(1, 1, -1), dtype=self._dtype)
             is_last_prompt = (i == len(prompt_ids) - 1)
             logits = self.backend.run_decoder_step(
                 step,
@@ -601,7 +631,7 @@ class CohereTranscribeAscend:
             n_gen += 1
             if next_id == eos_id:
                 break
-            emb = np.ascontiguousarray(self.embed_table[next_id].reshape(1, 1, 1024), dtype=self._dtype)
+            emb = np.ascontiguousarray(self.embed_table[next_id].reshape(1, 1, -1), dtype=self._dtype)
             logits = self.backend.run_decoder_step(
                 step,
                 emb,

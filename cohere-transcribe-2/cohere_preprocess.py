@@ -233,9 +233,11 @@ def extract_log_mel(waveform: np.ndarray, dither: float = 0.0) -> tuple[np.ndarr
 
     # Zero-mean unit-variance normalization over valid frames only
     valid_mel = mel_spec[:valid_frames]
-    mean = valid_mel.mean(axis=0, keepdims=True)
+    # Long, quiet bands magnify float32 accumulation error after normalization.
+    # Accumulate statistics in float64, then return the usual float32 features.
+    mean = valid_mel.mean(axis=0, keepdims=True, dtype=np.float64)
     if valid_frames > 1:
-        var = ((valid_mel - mean) ** 2).sum(axis=0, keepdims=True) / float(valid_frames - 1)
+        var = ((valid_mel.astype(np.float64) - mean) ** 2).sum(axis=0, keepdims=True) / float(valid_frames - 1)
     else:
         var = np.zeros_like(mean)
     std = np.sqrt(var)

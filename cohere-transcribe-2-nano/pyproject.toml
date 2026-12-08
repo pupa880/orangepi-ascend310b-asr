@@ -1,0 +1,13 @@
+[project]
+name = "cohere-transcribe-nano-ascend"
+version = "0.1.0"
+description = "Cohere Transcribe 2 Nano pyacl runtime for Ascend 310B1"
+requires-python = ">=3.10,<3.11"
+dependencies = [
+    "numpy==1.26.4",
+    "soundfile==0.13.1",
+    "tokenizers==0.22.2",
+]
+
+[tool.uv]
+package = false

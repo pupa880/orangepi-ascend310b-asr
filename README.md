@@ -1,24 +1,30 @@
 # OrangePi Ascend 310B ASR & Forced Alignment Suite
 
-面向 **香橙派 AIpro 20T（Huawei Ascend 310B1）** 的三套高精度、纯 `pyacl` 静态图语音识别与词级时间戳对齐方案，全部在真实 310B1 硬件上通过**双次运行逐比特确定性**与 **FP32 基准精度对齐**验证：
+面向 **香橙派 AIpro 20T（Huawei Ascend 310B1）** 的四套纯 `pyacl` 静态图语音识别与词级时间戳对齐方案，各模型的实测结果与验证范围见对应目录：
 
-1. **[`cohere-transcribe-2/`](./cohere-transcribe-2/)** — **`CohereLabs/cohere-transcribe-2.0` (2B)**：最新 14 语种（中/日/英等）SOTA ASR，自带原生 10ms/80ms 词级时间戳，实测 **2.2x–2.6x 实时**、仅占 **5.31 GiB NPU 显存**。
+1. **[`cohere-transcribe-2/`](./cohere-transcribe-2/)** — **`CohereLabs/cohere-transcribe-2.0` (2B)**：14 语种（中/日/英等）ASR，自带原生 10ms/80ms 词级时间戳，实测 **2.2x–2.6x 实时**、仅占 **5.31 GiB NPU 显存**。
 2. **[`qwen3-forced-aligner-0.6b/`](./qwen3-forced-aligner-0.6b/)** — **`Qwen/Qwen3-ForcedAligner-0.6B`**：高精度多语种（中/日/英等）强制时间戳对齐模型，实测 **8.5x 实时（RTF 0.118）**、仅占 **2.94 GiB NPU 显存**，与本机 FP32 ONNX 边界 **100.00%（0.00 ms）完全一致**。
 3. **[`whisper-large-v3-turbo/`](./whisper-large-v3-turbo/)** — **`Whisper-large-v3-turbo` (0.8B)**：兼容 `faster-whisper` 接口的昇腾 310B1 全 NPU（Encoder + Decoder + 静态 KV-Cache）适配层，实测 **1.7x 实时**。
 
-> 所有预编译 `.om` 均针对 **`Ascend310B1` + `CANN 8.5.0`（HDK 25.2.0）** 验证；代码仓同时提供完整的 ONNX 导出与 ATC 编译脚本，其他昇腾型号（310B4 / 310P / 910B 等）修改 `SOC_VERSION` 重跑编译脚本即可迁移。
+4. **[`cohere-transcribe-2-nano/`](./cohere-transcribe-2-nano/)** — **`CohereLabs/cohere-transcribe-2.0-nano`（约 456M）**：多语种 ASR + 原生词级时间戳，短样本实测加载后 **4.58x–5.06x 实时**、5 分钟字幕转写 **3.94x 实时**，权重与共享 Workspace 合计约 **1.55 GiB**，使用 uv 管理板端环境。
+
+> 所有预编译 `.om` 均针对 **`Ascend310B1` + `CANN 8.5.0`（HDK 25.2.0）** 验证；代码仓同时提供完整的 ONNX 导出与 ATC 编译脚本，其他昇腾型号（310B4 / 310P / 910B 等）需修改 `SOC_VERSION`、重新编译并验证。
 
 ---
 
 ## 模型对比与真机实测（OrangePi AIpro 20T / Ascend 310B1）
 
-| 目录 | 上游模型 | 类型 | 参数量 | NPU 显存占用 | 实测速度 | 确定性 | 预编译 `.om`（Hugging Face） |
+| 目录 | 上游模型 | 类型 | 参数量 | NPU 显存占用 | 实测速度 | 确定性 | 模型下载 / 部署说明 |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :--- |
+| [`cohere-transcribe-2-nano`](./cohere-transcribe-2-nano/) | `CohereLabs/cohere-transcribe-2.0-nano` | 多语种 ASR + 原生词级时间戳 | 0.456B | **~1.55 GiB**（权重+Workspace） | **4.58x–5.06x 实时**；5 分钟字幕 **3.94x**（不含加载） | 英文双次一致 | [导出 / 编译 / uv 部署](./cohere-transcribe-2-nano/README.md) |
 | [`cohere-transcribe-2`](./cohere-transcribe-2/) | `CohereLabs/cohere-transcribe-2.0` | 多语种 ASR + 原生 10ms 时间戳 | 2.0B | **5.31 GiB** | **2.0x–2.6x 实时**（长音频 2.2x+） | 逐比特一致 | [pupa-880/cohere-transcribe-2.0-ascend310b1](https://huggingface.co/pupa-880/cohere-transcribe-2.0-ascend310b1) |
 | [`qwen3-forced-aligner-0.6b`](./qwen3-forced-aligner-0.6b/) | `Qwen/Qwen3-ForcedAligner-0.6B` | 多语种词级强制对齐 | 0.6B | **2.94 GiB** | **8.5x 实时**（RTF `0.118`） | 逐比特一致 | [pupa-880/qwen3-forced-aligner-0.6b-ascend310b1](https://huggingface.co/pupa-880/qwen3-forced-aligner-0.6b-ascend310b1) |
 | [`whisper-large-v3-turbo`](./whisper-large-v3-turbo/) | `openai/whisper-large-v3-turbo` | 多语种 ASR（`faster-whisper` 兼容） | 0.8B | ~11 GiB | **1.69x 实时**（`beam=1`） | 逐比特一致 | [pupa-880/whisper-large-v3-turbo-ascend310b1](https://huggingface.co/pupa-880/whisper-large-v3-turbo-ascend310b1) |
 
+Nano 的中 / 日 / 英各一条样本均与独立 FP32 基准逐 token 一致；英文重复两次，日文和中文各运行一次。尚未对照官方时间戳边界评估误差。速度不含模型加载，连续处理文件时应复用引擎；详细口径见 [Nano README](./cohere-transcribe-2-nano/README.md)。
+
 ### 实测环境
+
 * **硬件**：OrangePi AIpro 20T（`Ascend 310B1`，23 GiB 统一内存）
 * **软件**：CANN `8.5.0`、HDK `25.2.0`、Python `3.10`（板端）/ Python `3.11+`（x86_64 交叉编译导出机）
 
@@ -39,18 +45,32 @@
 
 ## 快速开始（开箱即用）
 
+Nano 尚未发布预编译模型，需先按 [Nano README](./cohere-transcribe-2-nano/README.md) 导出和编译，再在板端执行：
+
+```bash
+cd cohere-transcribe-2-nano
+uv sync --locked --python /usr/bin/python3.10
+bash run.sh /path/to/audio.wav --language zh --timestamps
+```
+
+以下以已发布预编译模型的 Cohere 2B 为例：
+
 ### 1. 安装板端依赖
+
 ```bash
 git clone https://github.com/pupa880/orangepi-ascend310b-asr.git
 cd orangepi-ascend310b-asr
-pip install -r requirements-board.txt
+uv venv --python /usr/bin/python3.10 .venv
+source .venv/bin/activate
+uv pip install -r requirements-board.txt
 source /usr/local/Ascend/ascend-toolkit/set_env.sh
 ```
 
 ### 2. 下载预编译 `.om` 模型（以 Cohere Transcribe 2 为例）
+
 ```bash
-pip install huggingface_hub
-huggingface-cli download pupa-880/cohere-transcribe-2.0-ascend310b1 \
+uv pip install huggingface_hub
+hf download pupa-880/cohere-transcribe-2.0-ascend310b1 \
   --local-dir ./cohere-transcribe-2
 ```
 运行推理（支持中/日/英等 14 语种，可选 `--timestamps` 输出 10ms 词级时间戳）：
@@ -59,6 +79,7 @@ python cohere-transcribe-2/acl_cohere.py sample.wav --language zh --timestamps
 ```
 
 更多单模型用法、Qwen3 强制对齐、Whisper `faster-whisper` 兼容调用及**从零导出 ONNX + x86_64 CANN 8.5.0 交叉编译复现指南**，请查看对应子目录 README：
+* [cohere-transcribe-2-nano/README.md](./cohere-transcribe-2-nano/README.md)
 * [cohere-transcribe-2/README.md](./cohere-transcribe-2/README.md)
 * [qwen3-forced-aligner-0.6b/README.md](./qwen3-forced-aligner-0.6b/README.md)
 * [whisper-large-v3-turbo/README.md](./whisper-large-v3-turbo/README.md)
@@ -66,6 +87,7 @@ python cohere-transcribe-2/acl_cohere.py sample.wav --language zh --timestamps
 ---
 
 ## 协议与致谢
+
 * 本仓库代码采用 **Apache License 2.0** 开源（详见 [LICENSE](./LICENSE)）。
 * 感谢上游开源模型团队：[Cohere Labs](https://huggingface.co/CohereLabs/cohere-transcribe-2.0)（Apache 2.0）、[Alibaba Qwen](https://huggingface.co/Qwen/Qwen3-ForcedAligner-0.6B)（Apache 2.0）、[OpenAI / SYSTRAN faster-whisper](https://github.com/SYSTRAN/faster-whisper)（MIT）。
 * 友链：[linux.do](https://linux.do)

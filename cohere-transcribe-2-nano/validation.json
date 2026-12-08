@@ -1,0 +1,127 @@
+{
+  "date": "2026-12-08",
+  "model": "CohereLabs/cohere-transcribe-2.0-nano",
+  "revision": "5c711e69110b7a9759876fe2e1ad4d831ab7bdc8",
+  "board": {
+    "hardware": "OrangePi AIpro 20T / Ascend310B1",
+    "cann": "8.5.0",
+    "python": "3.10.12"
+  },
+  "onnx_passed": true,
+  "acl_passed": true,
+  "model_load_s": 17.835,
+  "memory": {
+    "weights_mb": 849.91,
+    "shared_workspace_mb": 736.4,
+    "total_npu_mb": 1586.3,
+    "models": {
+      "enc_p0": {
+        "work_mb": 736.4,
+        "weight_mb": 120.12
+      },
+      "enc_p1": {
+        "work_mb": 297.08,
+        "weight_mb": 113.65
+      },
+      "enc_p2": {
+        "work_mb": 298.37,
+        "weight_mb": 113.65
+      },
+      "enc_p3": {
+        "work_mb": 297.08,
+        "weight_mb": 113.65
+      },
+      "enc_p4": {
+        "work_mb": 298.37,
+        "weight_mb": 113.65
+      },
+      "enc_p5": {
+        "work_mb": 334.93,
+        "weight_mb": 131.15
+      },
+      "dec_step": {
+        "work_mb": 78.07,
+        "weight_mb": 144.03
+      }
+    }
+  },
+  "timestamps": "Checked for nonempty, monotonic and bounded output; English repeated exactly. No independent official timestamp boundary reference.",
+  "samples": {
+    "en": {
+      "runs": 2,
+      "deterministic": true,
+      "fp32_text_exact": true,
+      "fp32_tokens_exact": true,
+      "valid_timestamps": true,
+      "ms_per_token": 28.48,
+      "stats": {
+        "audio_s": 10.02,
+        "total_s": 2.187,
+        "rtf": 0.2182,
+        "speed_x": 4.58,
+        "enc_s": 0.633,
+        "dec_s": 1.196,
+        "align_s": 0.326,
+        "n_chunks": 1,
+        "n_tokens": 36
+      }
+    },
+    "ja": {
+      "runs": 1,
+      "deterministic": null,
+      "fp32_text_exact": true,
+      "fp32_tokens_exact": true,
+      "valid_timestamps": true,
+      "ms_per_token": 31.69,
+      "stats": {
+        "audio_s": 10.02,
+        "total_s": 2.171,
+        "rtf": 0.2167,
+        "speed_x": 4.61,
+        "enc_s": 0.632,
+        "dec_s": 1.172,
+        "align_s": 0.336,
+        "n_chunks": 1,
+        "n_tokens": 31
+      }
+    },
+    "zh": {
+      "runs": 1,
+      "deterministic": null,
+      "fp32_text_exact": true,
+      "fp32_tokens_exact": true,
+      "valid_timestamps": true,
+      "ms_per_token": 30.22,
+      "stats": {
+        "audio_s": 25.02,
+        "total_s": 4.943,
+        "rtf": 0.1976,
+        "speed_x": 5.06,
+        "enc_s": 0.633,
+        "dec_s": 3.384,
+        "align_s": 0.851,
+        "n_chunks": 1,
+        "n_tokens": 106
+      }
+    }
+  },
+  "long_audio_pipeline": {
+    "pipeline": "whisper-subtitle",
+    "model": "CohereLabs/cohere-transcribe-2.0-nano",
+    "language": "zh",
+    "mode": "verbatim",
+    "max_chunk_s": 20,
+    "translation": false,
+    "duration": 299.9994375,
+    "load_seconds": 11.826,
+    "elapsed_seconds": 76.215,
+    "total_wall_seconds": 88.905,
+    "speed_x": 3.94,
+    "n_chunks": 17,
+    "n_tokens": 1773,
+    "word_count": 1345,
+    "subtitle_count": 98,
+    "alignment": "native Cohere word timestamps",
+    "scope": "One 5-minute subtitle run; output generation, not a transcript accuracy benchmark."
+  }
+}

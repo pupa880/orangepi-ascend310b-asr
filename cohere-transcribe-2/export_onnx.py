@@ -205,10 +205,10 @@ class StaticEncoderBlock(nn.Module):
 class EncoderStage0(nn.Module):
     """Subsampler + Encoder layers 0..7."""
 
-    def __init__(self, model, cos: torch.Tensor, sin: torch.Tensor):
+    def __init__(self, model, cos: torch.Tensor, sin: torch.Tensor, end: int = 8):
         super().__init__()
         self.subsampler = StaticSubsampler(model.model.encoder.subsampler)
-        self.blocks = nn.ModuleList([StaticEncoderBlock(model.model.encoder.layers[i]) for i in range(0, 8)])
+        self.blocks = nn.ModuleList([StaticEncoderBlock(model.model.encoder.layers[i]) for i in range(0, end)])
         self.register_buffer("cos", cos)
         self.register_buffer("sin", sin)
 
@@ -244,9 +244,12 @@ class EncoderStageMid(nn.Module):
 class EncoderStageLast(nn.Module):
     """Layers 40..47 + out_norm + multi_modal_projector + precomputed decoder cross K/V."""
 
-    def __init__(self, model, cos: torch.Tensor, sin: torch.Tensor):
+    def __init__(self, model, cos: torch.Tensor, sin: torch.Tensor, start: int = 40):
         super().__init__()
-        self.blocks = nn.ModuleList([StaticEncoderBlock(model.model.encoder.layers[i]) for i in range(40, 48)])
+        self.blocks = nn.ModuleList([
+            StaticEncoderBlock(model.model.encoder.layers[i])
+            for i in range(start, len(model.model.encoder.layers))
+        ])
         self.out_norm = ScaledRMSNorm(model.model.encoder.out_norm)
         self.projector = model.model.multi_modal_projector.linear
 

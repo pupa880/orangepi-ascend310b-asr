@@ -24,7 +24,7 @@
   * 10.02s 英文：**4.58x 实时**（2.187s，取第二次运行）
   * 10.02s 日文：**4.61x 实时**（2.171s）
   * 25.02s 中文：**5.06x 实时**（4.943s）
-  * 5 分钟中文（`whisper-subtitle`，20s 切块）：**3.94x 实时**（推理 76.215s，加载与转写阶段合计 88.905s），输出 **98 条字幕 / 1345 个词级结果**，未调用翻译。该测试验证字幕流程可运行，未人工评估转录准确率。
+  * 5 分钟中文（20s 切块字幕流程）：**3.94x 实时**（推理 76.215s，加载与转写阶段合计 88.905s），输出 **98 条字幕 / 1345 个词级结果**，未调用翻译。该测试验证字幕流程可运行，未人工评估转录准确率。
 
 验证环境为 CANN 8.5.0、HDK 25.2.0、Python 3.10.12、NumPy 1.26.4、tokenizers 0.22.2。`verify.py` 对照官方 FP32 基准时显式使用 `dither=0`；常规推理默认使用官方 `dither=1e-5` 与高阈值重复安全阀，在板端对同三条 FLEURS 样本也保持逐 token 一致，并在 16 组真实/合成重复与失控幻觉切片上验证了真实重复 0 误触发、失控循环拦截。尚未对照官方时间戳边界评估误差，也未进行全语种精度评估。实测摘要见 [validation.json](./validation.json)。
 
@@ -107,16 +107,3 @@
 自编译部署统一放在仓库目录 `orangepi-ascend310b-asr/` 下，保留 Nano 与 `cohere-transcribe-2/` 的相对位置，并将 `.om` 及运行资产放在各自子目录中（均由根 `.gitignore` 忽略）。预编译仓库仅分发转换后的模型和运行资产；上游原始权重仍从 Cohere 官方仓库获取。
 
 权重、编译产物、音频、生成的分词资产、虚拟环境、日志和 `.work/` 临时脚本均由仓库 `.gitignore` 排除。
-
-## whisper-subtitle 调用
-
-已有支持 Cohere 引擎的 `whisper-subtitle` 环境可通过 `--cohere-home` 指向 Nano，无需更换字幕切分流程。在该脚本可运行的 Python 环境中加载 CANN 后执行：
-
-```bash
-python subtitle.py /path/to/audio.wav --engine cohere2 \
-  --cohere-home /path/to/orangepi-ascend310b-asr/cohere-transcribe-2-nano \
-  --device ascend --language zh --aligner cohere --cohere-max-chunk-s 20 \
-  --no-translate --dump-json -o outputs-nano
-```
-
-脚本旧版本的日志可能写死为 2B，实际加载的模型由 `--cohere-home` 决定；应同时核对该目录的 `runtime_config.json` 和运行时内存记录。

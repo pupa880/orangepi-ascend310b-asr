@@ -301,8 +301,8 @@ def tokenize_with_punctuation(text: str, language: str = "japanese") -> Tuple[Li
     Returns:
         align_words: cleaned words fed to Qwen3-ForcedAligner (no punctuation)
         surface_words: same length as align_words, with original punctuation & spacing
-                       re-attached so downstream subtitle segmentation (whisper-subtitle)
-                       keeps sentence boundaries intact.
+                       re-attached so downstream subtitle segmentation keeps sentence
+                       boundaries intact.
     """
     align_words = tokenize_for_alignment(text, language=language)
     if not align_words:

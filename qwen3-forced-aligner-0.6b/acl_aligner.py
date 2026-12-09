@@ -7,7 +7,6 @@ Features:
   - CPU mmap float16 embedding table (298 MB file, near-zero resident RAM).
   - Dual backend ('acl' for 310B1 NPU, 'onnx' for x86_64 CPU verification) sharing identical
     preprocessing, window packing, punctuation restoration, and LIS timestamp decoding.
-  - Drop-in output format [{start, end, text}, ...] directly compatible with whisper-subtitle.
 """
 
 from __future__ import annotations

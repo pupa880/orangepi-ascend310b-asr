@@ -79,7 +79,10 @@ def verify(args):
         for lang in SAMPLES:
             audio = str(args.audio_dir / refs[lang]["file"])
             runs = 1 if args.quick and lang != "en" else 2
-            results = [engine.transcribe(audio, language=lang, timestamps=True, max_chunk_s=35) for _ in range(runs)]
+            results = [
+                engine.transcribe(audio, language=lang, timestamps=True, max_chunk_s=35, dither=0.0)
+                for _ in range(runs)
+            ]
             a, b = results[0], results[-1]
             tokens = lambda result: [c["token_ids"] for c in result["chunks"]]
             deterministic = (tokens(a) == tokens(b) and a["words"] == b["words"]) if runs == 2 else None

@@ -17,7 +17,12 @@ import soundfile as sf
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, SCRIPT_DIR)
 
-from acl_cohere import CohereTranscribeAscend, _AclBackend
+from acl_cohere import (
+    CohereTranscribeAscend,
+    _AclBackend,
+    detect_repetition_loop,
+    trim_repetition_loop,
+)
 from cohere_preprocess import MAX_DEC_LEN, T_ENC, build_static_encoder_inputs
 
 
@@ -33,7 +38,9 @@ def verify_onnx_vs_pytorch():
     with CohereTranscribeAscend(MODEL_HOME, backend="onnx", load_alignment_head=True) as engine:
         for lang in ("en", "ja", "zh"):
             wav_path = os.path.join(WEIGHTS_DIR, "tests/audio", refs[lang]["file"])
-            res = engine.transcribe(wav_path, language=lang, transcript_mode="verbatim", timestamps=True, max_chunk_s=35.0)
+            res = engine.transcribe(
+                wav_path, language=lang, transcript_mode="verbatim", timestamps=True, max_chunk_s=35.0, dither=0.0
+            )
             chunk0 = res["chunks"][0]
             tok_exact = chunk0["token_ids"] == refs[lang]["token_ids"]
             txt_exact = res["text"] == refs[lang]["text"]
@@ -201,6 +208,40 @@ def verify_mock_acl_lifecycle():
     print(f"PASS: mock ACL shared-workspace ({backend.memory_stats['total_npu_mb']:.1f} MB), D2D KV offsets exact, {len(allocs)} allocs == {len(freed)} frees!")
 
 
+def verify_repetition_guard():
+    print("=== 3. Verifying repetition-loop safety valve & trimmer ===")
+    # Normal text should not trigger
+    assert detect_repetition_loop(list(range(1, 80))) is None
+    # Genuine repeated speech (up to 10 copies of a 3-4 token phrase, or 7 of a 5-token clause) should not trigger
+    assert detect_repetition_loop([10, 20, 30] * 10) is None
+    assert detect_repetition_loop([10, 20, 30, 40] * 10) is None
+    assert detect_repetition_loop([10, 20, 30, 40, 50] * 7) is None
+    # Whole-chunk runaway periodic loop should discard everything
+    whole = [1] + [10, 20, 30, 40] * 16
+    hit = detect_repetition_loop(whole)
+    assert hit == (1, 4), f"unexpected hit={hit}"
+    assert trim_repetition_loop(whole, *hit) == []
+    # Tail runaway loop with phase shift should preserve prefix + 1 clean aligned copy
+    tail = [100, 101, 102, 103] + [50, 51] * 24 + [50]
+    hit2 = detect_repetition_loop(tail)
+    assert hit2 == (4, 2), f"unexpected hit2={hit2}"
+    assert trim_repetition_loop(tail, *hit2) == [100, 101, 102, 103, 50, 51]
+    # Drifting non-periodic low-diversity loop (<= 5 unique tokens over 80 tokens)
+    drift_pattern = [
+        7, 8, 9, 7, 8, 9, 7, 8, 7, 9, 8, 7, 7, 8, 9, 8,
+        7, 9, 7, 8, 8, 9, 7, 8, 9, 7, 7, 8, 9, 7, 8, 7,
+        9, 8, 7, 8, 9, 7, 8, 9, 8, 7, 7, 8, 9, 7, 9, 8,
+        8, 7, 9, 7, 8, 7, 9, 8, 9, 7, 8, 7, 8, 9, 7, 8,
+        7, 9, 8, 8, 7, 9, 7, 8, 9, 8, 7, 9, 7, 7, 8, 9,
+    ]
+    drift = [200, 201, 202, 203] + drift_pattern
+    hit3 = detect_repetition_loop(drift)
+    assert hit3 == (4, 0), f"unexpected hit3={hit3}"
+    assert trim_repetition_loop(drift, *hit3) == [200, 201, 202, 203]
+    print("PASS: repetition-loop safety valve & trimmer passed all edge cases!\n")
+
+
 if __name__ == "__main__":
+    verify_repetition_guard()
     verify_mock_acl_lifecycle()
     verify_onnx_vs_pytorch()

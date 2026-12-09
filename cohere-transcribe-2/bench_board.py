@@ -60,8 +60,8 @@ def main():
         # Warmup + cold/warm + repeat determinism on EN/JA/ZH
         for lang in ("en", "ja", "zh"):
             wav_path = os.path.join(audio_dir, refs[lang]["file"])
-            r1 = engine.transcribe(wav_path, language=lang, transcript_mode="verbatim", timestamps=True, max_chunk_s=35.0)
-            r2 = engine.transcribe(wav_path, language=lang, transcript_mode="verbatim", timestamps=True, max_chunk_s=35.0)
+            r1 = engine.transcribe(wav_path, language=lang, transcript_mode="verbatim", timestamps=True, max_chunk_s=35.0, dither=0.0)
+            r2 = engine.transcribe(wav_path, language=lang, transcript_mode="verbatim", timestamps=True, max_chunk_s=35.0, dither=0.0)
             bit_exact = (r1["chunks"][0]["token_ids"] == r2["chunks"][0]["token_ids"])
             ref_tok_exact = (r2["chunks"][0]["token_ids"] == refs[lang]["token_ids"])
             ref_txt_exact = (r2["text"] == refs[lang]["text"])

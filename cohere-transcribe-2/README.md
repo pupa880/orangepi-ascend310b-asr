@@ -8,6 +8,7 @@
   * **Decoder**：8 层 GQA（`8Q/4KV`, `d=1024`, 词表 `16384`, 单 `.om` 仅 `259 MB`），采用序列优先 `[512, 8, 4, 128]` 静态 KV-Cache，每步仅两次 **16 KB D2D `memcpy`** 原地更新，KV 全程驻留 NPU。
   * **FP16 数值稳定**：全部 `RMSNorm` 替换为 **`Scaled-RMSNorm`**，48 层 `BatchNorm1d` 在 FP64 下精确折叠进 `depthwise_conv`，彻底消除残差峰值 `8633` 带来的 FP16 溢出。
 * **原生 10ms / 80ms 词级时间戳**：纯 NumPy Viterbi CTC + Boundary DP 对齐，零 `torch`/`torchaudio` 依赖，支持中日文标点无损附着。
+* **推理默认保护（2B / Nano 共用）**：默认启用官方 `dither=1e-5`（固定种子确定性抖动，避免纯数字静音归一化退化，可用 `--dither 0` 关闭）、纯数字静音短路（峰值 `< 1e-6` 直接跳过编解码）以及高阈值失控重复安全阀（仅在连续重复 `8–24` 次 / `48–70+` token 或 `80` token 低多样性漂移时提前中止，避免误伤正常重复口语，可用 `--no-repetition-guard` 关闭）。
 * **支持语言（14 语种）**：`zh`, `ja`, `en`, `ko`, `vi`, `ar`, `de`, `el`, `es`, `fr`, `it`, `nl`, `pl`, `pt`（支持 `language=None` 自动语种检测，以及 `--mode verbatim` / `--mode clean` 两种风格）。
 
 ## 310B1 真机实测数据（CANN 8.5.0）
@@ -29,6 +30,7 @@
    source /usr/local/Ascend/ascend-toolkit/set_env.sh
    python acl_cohere.py sample.wav --language zh --timestamps --mode verbatim --max-chunk-s 20
    # 也支持 --language ja / en 或不传 --language 自动检测；--max-chunk-s 默认 20s（<=35s），可显著提升长段中文标点稳定性
+   # 默认 --dither 1e-5 并启用高阈值重复安全阀，可按需传 --dither 0 或 --no-repetition-guard
    ```
 
 ## 从零复现（x86_64 导出 ONNX + ATC 交叉编译）

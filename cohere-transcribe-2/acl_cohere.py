@@ -23,6 +23,7 @@ from typing import Any
 import numpy as np
 
 from cohere_preprocess import (
+    DEFAULT_DITHER,
     MAX_DEC_LEN,
     NO_SPACE_LANGS,
     SAMPLE_RATE,
@@ -34,6 +35,72 @@ from cohere_preprocess import (
     is_cjk_or_kana_script,
     split_audio_chunks_energy,
 )
+
+
+def detect_repetition_loop(
+    gen_tokens: list[int],
+    max_period: int = 24,
+) -> tuple[int, int] | None:
+    """Detect a runaway autoregressive repetition loop at the end of `gen_tokens`.
+
+    Uses a high-threshold safety valve (`min_repeats >= 8`, typically 48-70+
+    consecutive locked tokens) so genuinely repeated speech (e.g. exclamations,
+    chants, or choruses repeated 5-10 times) is left untouched while runaway
+    decoder loops are stopped early.
+
+    Returns `(loop_start, period)` where `loop_start` is the earliest token index
+    where the looping suffix begins, and `period > 0` for an exact periodic loop
+    or `period == 0` for a low-diversity drifting loop. Returns `None` if no loop
+    is detected.
+    """
+    n = len(gen_tokens)
+    for p in range(1, min(max_period, n // 8) + 1):
+        min_repeats = min(24, max(8, (64 + p - 1) // p))
+        span = p * min_repeats
+        if n < span:
+            continue
+        pat = gen_tokens[n - p :]
+        if all(
+            gen_tokens[n - (r + 1) * p : n - r * p] == pat
+            for r in range(1, min_repeats)
+        ):
+            loop_start = n - span
+            while loop_start >= p and gen_tokens[loop_start - p : loop_start] == pat:
+                loop_start -= p
+            # Re-align phase to the true first token of the repeated pattern.
+            while loop_start > 0 and gen_tokens[loop_start - 1] == gen_tokens[loop_start - 1 + p]:
+                loop_start -= 1
+            return loop_start, p
+
+    if n >= 80:
+        win = gen_tokens[n - 80 :]
+        if len(set(win)) <= 5:
+            counts: dict[int, int] = {}
+            for tid in win:
+                counts[tid] = counts.get(tid, 0) + 1
+            dom = {tid for tid, c in counts.items() if c >= 4}
+            loop_start = n - 80
+            while loop_start > 0 and gen_tokens[loop_start - 1] in dom:
+                loop_start -= 1
+            return loop_start, 0
+    return None
+
+
+def trim_repetition_loop(
+    gen_tokens: list[int],
+    loop_start: int,
+    period: int,
+) -> list[int]:
+    """Trim a detected repetition loop while preserving any real prefix before it.
+
+    If the loop started essentially at the beginning of the chunk (`loop_start <= 2`),
+    the entire chunk is treated as a hallucination and discarded. Otherwise, keep
+    the prefix plus at most one copy of an exact periodic pattern.
+    """
+    if loop_start <= 2:
+        return []
+    keep = loop_start + period if period > 0 else loop_start
+    return gen_tokens[:keep]
 
 
 def load_audio_16k_mono(path: str) -> np.ndarray:
@@ -592,9 +659,37 @@ class CohereTranscribeAscend:
         timestamps: bool = False,
         use_boundary_head: bool = True,
         time_offset: float = 0.0,
+        dither: float = DEFAULT_DITHER,
+        silence_peak_threshold: float = 1e-6,
+        repetition_guard: bool = True,
     ) -> dict[str, Any]:
+        wav = np.asarray(waveform, dtype=np.float32)
+        audio_s = len(wav) / SAMPLE_RATE
+        if wav.size == 0 or (
+            silence_peak_threshold > 0.0
+            and float(np.max(np.abs(wav))) < silence_peak_threshold
+        ):
+            return {
+                "text": "",
+                "token_ids": [],
+                "words": [],
+                "start": round(time_offset, 3),
+                "end": round(time_offset + audio_s, 3),
+                "stats": {
+                    "audio_s": round(audio_s, 3),
+                    "pre_s": 0.0,
+                    "enc_s": 0.0,
+                    "dec_s": 0.0,
+                    "align_s": 0.0,
+                    "n_tokens": 0,
+                    "ms_per_tok": 0.0,
+                    "silence_skipped": True,
+                    "loop_detected": False,
+                },
+            }
+
         t_pre0 = time.time()
-        enc_in = build_static_encoder_inputs(waveform, dither=0.0, dtype=self._dtype)
+        enc_in = build_static_encoder_inputs(wav, dither=dither, dtype=self._dtype)
         t_pre = time.time() - t_pre0
 
         t_enc0 = time.time()
@@ -606,7 +701,7 @@ class CohereTranscribeAscend:
         max_steps = min(MAX_DEC_LEN, len(prompt_ids) + max_new_tokens)
 
         t_dec0 = time.time()
-        generated: list[int] = list(prompt_ids)
+        gen_tokens: list[int] = []
         step = 0
         logits = None
         # Feed prompt tokens one by one
@@ -625,12 +720,19 @@ class CohereTranscribeAscend:
 
         # Autoregressive greedy decode
         n_gen = 0
+        loop_detected = False
         while step < max_steps:
             next_id = int(np.argmax(logits))
-            generated.append(next_id)
+            gen_tokens.append(next_id)
             n_gen += 1
             if next_id == eos_id:
                 break
+            if repetition_guard:
+                hit = detect_repetition_loop(gen_tokens)
+                if hit is not None:
+                    loop_detected = True
+                    gen_tokens = trim_repetition_loop(gen_tokens, hit[0], hit[1])
+                    break
             emb = np.ascontiguousarray(self.embed_table[next_id].reshape(1, 1, -1), dtype=self._dtype)
             logits = self.backend.run_decoder_step(
                 step,
@@ -643,6 +745,7 @@ class CohereTranscribeAscend:
             step += 1
         t_dec = time.time() - t_dec0
 
+        generated = list(prompt_ids) + gen_tokens
         text = self.tokenizer.decode(generated, skip_special_tokens=True)
 
         t_aln0 = time.time()
@@ -666,15 +769,17 @@ class CohereTranscribeAscend:
             "token_ids": generated,
             "words": words,
             "start": round(time_offset, 3),
-            "end": round(time_offset + len(waveform) / SAMPLE_RATE, 3),
+            "end": round(time_offset + audio_s, 3),
             "stats": {
-                "audio_s": round(len(waveform) / SAMPLE_RATE, 3),
+                "audio_s": round(audio_s, 3),
                 "pre_s": round(t_pre, 4),
                 "enc_s": round(t_enc, 4),
                 "dec_s": round(t_dec, 4),
                 "align_s": round(t_aln, 4),
                 "n_tokens": n_gen,
                 "ms_per_tok": round(1000.0 * t_dec / max(1, n_gen + len(prompt_ids)), 2),
+                "silence_skipped": False,
+                "loop_detected": loop_detected,
             },
         }
 
@@ -687,6 +792,9 @@ class CohereTranscribeAscend:
         timestamps: bool = False,
         use_boundary_head: bool = True,
         max_chunk_s: float = 20.0,
+        dither: float = DEFAULT_DITHER,
+        silence_peak_threshold: float = 1e-6,
+        repetition_guard: bool = True,
     ) -> dict[str, Any]:
         wav = load_audio_16k_mono(audio) if isinstance(audio, str) else np.asarray(audio, dtype=np.float32)
         total_audio_s = len(wav) / SAMPLE_RATE
@@ -706,6 +814,9 @@ class CohereTranscribeAscend:
                 timestamps=timestamps,
                 use_boundary_head=use_boundary_head,
                 time_offset=offset_s,
+                dither=dither,
+                silence_peak_threshold=silence_peak_threshold,
+                repetition_guard=repetition_guard,
             )
             chunk_results.append(res)
             all_words.extend(res["words"])
@@ -760,6 +871,8 @@ def main():
     ap.add_argument("--language", default=None, help="Language code (zh, ja, en, ...) or omit for auto")
     ap.add_argument("--mode", choices=["verbatim", "clean"], default="verbatim")
     ap.add_argument("--max-chunk-s", type=float, default=20.0, help="Max chunk duration in seconds (<=35; 15-20s improves CJK punctuation)")
+    ap.add_argument("--dither", type=float, default=DEFAULT_DITHER, help="Deterministic waveform dither std (default 1e-5 matching official config; 0 disables)")
+    ap.add_argument("--no-repetition-guard", action="store_true", help="Disable autoregressive repetition-loop early stop and trimming")
     ap.add_argument("--timestamps", action="store_true", help="Compute native 10ms/80ms word timestamps")
     ap.add_argument("--ctc-only", action="store_true", help="Use 80ms CTC timestamps only (skip 10ms boundary head)")
     ap.add_argument("--json-out", default=None, help="Optional JSON output path")
@@ -778,6 +891,8 @@ def main():
             timestamps=args.timestamps,
             use_boundary_head=not args.ctc_only,
             max_chunk_s=args.max_chunk_s,
+            dither=args.dither,
+            repetition_guard=not args.no_repetition_guard,
         )
         print(f"Load: {engine.load_seconds:.2f}s | Mem: {engine.backend.memory_stats}")
         print(f"Stats: {res['stats']}")

@@ -43,6 +43,22 @@ Nano 的中 / 日 / 英各一条样本均与独立 FP32 基准逐 token 一致�
 
 ---
 
+## 板端统一目录结构
+
+在香橙派上可直接将全部四套模型的 `.om`、运行资产与虚拟环境统一收拢在仓库各自子目录中，无需分散存放；`.gitignore` 已忽略 `om/`、`*.om`、`models/`、`*.npy`、`*.npz`、`.venv/`、`venv/` 及各子目录的 `config.json` / `tokenizer.json` / `alignment_tokenizer/` / `runtime_config.json`：
+
+```text
+orangepi-ascend310b-asr/
+├── cohere-transcribe-2/         # Cohere 2B 源码 + om/、alignment_head.npz、embed_tokens_fp16.npy 等
+├── cohere-transcribe-2-nano/    # Cohere Nano 源码 + om/、.venv/、runtime_config.json（复用 ../cohere-transcribe-2/）
+├── qwen3-forced-aligner-0.6b/   # Qwen3-ForcedAligner 源码 + om/、embed_tokens_fp16.npy、tokenizer.json 等
+└── whisper-large-v3-turbo/      # Whisper-large-v3-turbo 源码 + models/、venv/
+```
+
+> Cohere 2B 与 Nano 共用 `cohere-transcribe-2/acl_cohere.py`，默认启用官方 `dither=1e-5`、纯数字静音短路（峰值 `< 1e-6`）和高阈值失控重复安全阀（可通过 `--dither 0` / `--no-repetition-guard` 关闭）。
+
+---
+
 ## 快速开始（开箱即用）
 
 Nano 已提供 **Ascend310B1 + CANN 8.5.0** 预编译模型，发布包内含完整运行时。板端安装 uv、Hugging Face CLI、CANN 和 FFmpeg 后，可直接下载运行：

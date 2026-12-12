@@ -1,0 +1,157 @@
+{
+  "experiment_date": "2026-12-11",
+  "documentation_date": "2026-12-12",
+  "model": "CohereLabs/cohere-transcribe-2.0",
+  "scope": {
+    "audited_files": 14,
+    "audited_hours": 30.16217482638889,
+    "nano_source_files": 2,
+    "hardware_diagnosis_model": "2B",
+    "focus_windows": 29,
+    "full_corpus_word_error_rate_evaluated": false
+  },
+  "fp32": {
+    "dtype": "float32",
+    "dither": 0,
+    "decode": "greedy; max_new_tokens=80; no custom repetition guard",
+    "unique_audio_slices": 5,
+    "configurations": 8,
+    "runs_per_configuration": 1,
+    "torch": "2.15.0+cpu",
+    "transformers": "5.27.0",
+    "comparisons": [
+      {
+        "case": "case-a-full",
+        "input_features": "numpy dither=0; identical to NPU variant",
+        "generated_tokens_compared": 80,
+        "all_tokens_equal": true
+      },
+      {
+        "case": "case-a-crop",
+        "input_features": "numpy dither=0; identical to NPU variant",
+        "generated_tokens_compared": 14,
+        "all_tokens_equal": true
+      },
+      {
+        "case": "case-b-full",
+        "input_features": "numpy dither=0; identical to NPU variant",
+        "generated_tokens_compared": 80,
+        "all_tokens_equal": true
+      },
+      {
+        "case": "case-c-full",
+        "input_features": "numpy dither=0; identical to NPU variant",
+        "generated_tokens_compared": 80,
+        "all_tokens_equal": true
+      },
+      {
+        "case": "case-c-crop",
+        "input_features": "numpy dither=0; identical to NPU variant",
+        "generated_tokens_compared": 15,
+        "all_tokens_equal": true
+      },
+      {
+        "case": "case-a-full:official_features",
+        "input_features": "official processor dither=0",
+        "generated_tokens_compared": 80,
+        "all_tokens_equal": true
+      },
+      {
+        "case": "case-b-full:official_features",
+        "input_features": "official processor dither=0",
+        "generated_tokens_compared": 80,
+        "all_tokens_equal": true
+      },
+      {
+        "case": "case-c-full:official_features",
+        "input_features": "official processor dither=0",
+        "generated_tokens_compared": 80,
+        "all_tokens_equal": true
+      }
+    ]
+  },
+  "npu": {
+    "hardware": "OrangePi AIpro 20T / Ascend310B1",
+    "cann": "8.5.0",
+    "configuration_records": 52,
+    "target_phrase_recovery": {
+      "baseline": {
+        "recovered": 0,
+        "problem_blocks": 3
+      },
+      "dither0": {
+        "recovered": 0,
+        "problem_blocks": 3
+      },
+      "fp32_compare": {
+        "recovered": 0,
+        "problem_blocks": 3
+      },
+      "penalty1.05": {
+        "recovered": 1,
+        "problem_blocks": 3
+      },
+      "penalty1.1": {
+        "recovered": 2,
+        "problem_blocks": 3
+      },
+      "penalty1.2": {
+        "recovered": 2,
+        "problem_blocks": 3
+      },
+      "clean": {
+        "recovered": 1,
+        "problem_blocks": 3
+      },
+      "fixed5": {
+        "recovered": 2,
+        "problem_blocks": 3
+      },
+      "fixed10": {
+        "recovered": 2,
+        "problem_blocks": 3
+      },
+      "energy5": {
+        "recovered": 1,
+        "problem_blocks": 3
+      },
+      "energy10": {
+        "recovered": 3,
+        "problem_blocks": 3
+      }
+    }
+  },
+  "runtime_sha256": {
+    "acl_cohere.py": "8a42fbc533bdcfd4afcbdee259deecde269e8656d1d3a522e77e81650682f6e5",
+    "cohere_preprocess.py": "ebfd009a535e03380fc9053a828f9a3d1025ada4ea3883c3b68515fca7e22919"
+  },
+  "known_boundaries": {
+    "short_prefix_examples_cleared": 6,
+    "direct_overlong_input_s": 40,
+    "accepted_features_s": 35.04,
+    "ctc_capacity_failure_returns_empty_words": true,
+    "cohere_runtime_or_weights_modified": false
+  },
+  "limitations": [
+    "Silero coverage is a candidate diagnostic, not word recall or transcription accuracy.",
+    "The FP32 token cap is 80; this is not an entire-decoder or all-input equivalence claim.",
+    "Nano audit sources were diagnosed with 2B; no identical Nano reproduction is claimed.",
+    "Phrase recovery does not imply complete-block correctness.",
+    "Audio, film identifiers, transcripts, full logs, weights and scratch scripts are omitted."
+  ],
+  "downstream_data_repair": {
+    "repaired_titles": 11,
+    "new_subtitle_entries": 32,
+    "replaced_existing_entries": 3,
+    "net_new_entries": 29,
+    "new_model_word_entries": 230,
+    "existing_cue_timings_corrected": 6,
+    "applied_files": 80,
+    "primary_word_fields_preserved": true,
+    "unaffected_cues_preserved": true,
+    "source_chinese_bilingual_timelines_match": true,
+    "checked_repaired_outputs_have_no_empty_zero_or_overlapping_cues": true,
+    "all_omissions_or_spelling_errors_resolved": false,
+    "scope": "Recorded downstream data repair, not a model accuracy benchmark or bundled implementation"
+  }
+}

@@ -28,6 +28,12 @@
 
 验证环境为 CANN 8.5.0、HDK 25.2.0、Python 3.10.12、NumPy 1.26.4、tokenizers 0.22.2。`verify.py` 对照官方 FP32 基准时显式使用 `dither=0`；常规推理默认使用官方 `dither=1e-5` 与高阈值重复安全阀，在板端对同三条 FLEURS 样本也保持逐 token 一致，并在 16 组真实/合成重复与失控幻觉切片上验证了真实重复 0 误触发、失控循环拦截。尚未对照官方时间戳边界评估误差，也未进行全语种精度评估。实测摘要见 [validation.json](./validation.json)。
 
+## 漏字风险与验证口径
+
+Nano 与 2B 共用 `../cohere-transcribe-2/acl_cohere.py` 的重复保护和原生 CTC 对齐路径，需关注解码非空而 `words=[]`、重复截断清空短前缀等共享代码边界。2026-12-11 的长音频审计包含 2 份 Nano 来源结果，但问题原块的 FP32/NPU 模型排查统一使用 **2B**；不能把这次对照称为 Nano 原样复现，或推断两个模型的漏字率相同。
+
+解码遗漏、词级对齐失败和外部 LLM 字幕时间错误的区别，以及 Silero VAD + Whisper 局部补识别的实测范围，见 [Cohere 漏字说明](../cohere-transcribe-2/README.md#漏字与字幕时间戳问题2026-12-11实测)。本次没有修改 Nano 权重、默认模型选择或运行时代码；既有短样本 token 一致性不构成“长音频无漏字”的保证。
+
 ## 开箱即用（板端）
 
 预编译模型：[**pupa-880/cohere-transcribe-2.0-nano-ascend310b1**](https://huggingface.co/pupa-880/cohere-transcribe-2.0-nano-ascend310b1)，验证目标为 **Ascend310B1 + CANN 8.5.0**。板端需安装 uv、Hugging Face CLI、CANN 和 FFmpeg。

@@ -1,0 +1,109 @@
+{
+  "date": "2026-12-09",
+  "model": "Horizon-Labs/punctuation-restoration-small",
+  "revision": "23399c0377ed6202a3b8a79265087db6f92bafc8",
+  "backend": "acl",
+  "seq_len": 512,
+  "board": {
+    "hardware": "OrangePi AIpro 20T / Ascend310B1",
+    "python": "3.10.12"
+  },
+  "model_load_s": 4.806,
+  "memory": {
+    "weights_mb": 81.41,
+    "workspace_mb": 739.57,
+    "total_npu_mb": 820.97
+  },
+  "repeats": 3,
+  "all_deterministic": true,
+  "total_tokens": 698,
+  "total_fp32_token_agree": 698,
+  "overall_fp32_token_agreement_pct": 100.0,
+  "samples": {
+    "zh_sub7": {
+      "runs": 3,
+      "deterministic": true,
+      "n_tokens": 165,
+      "n_windows": 1,
+      "fp32_token_agree": 165,
+      "fp32_token_agreement_pct": 100.0,
+      "fp32_text_exact": true,
+      "mismatches": [],
+      "mean_ms": 157.1,
+      "ms_per_window": 157.1,
+      "output": "就核心来说，就是要保护演员的表演能量。表演能量是什么呢？其实非常简单，你自己做一个测试啊，就知道了。尝试把眼睛闭上，然后做一个忽然睁开眼睛的动作呀。这个动作一定要充满能量，是让对方感到你的亢奋，感到激动的东西。有一种什么感觉呢？像是我想到了一个能得诺贝尔奖的想法，或者是我想出了一句能成为千古名句的诗。要有这样一种情绪啊，迸发出来在你睁开眼睛的这一瞬间啊，迸发出来然后呢，一二三闭上眼睛，然后再猛地睁开眼睛，然后再一二三闭上眼睛。就是这样，不断重复啊。你可以感受一下，你是重复到第几次的时候，发现自己提不起那个能量了。或者你可以把你的测试啊录下来，录一个视频，在视频回放里观察一下，你是在第几次的时候脸上传达出来的那种能量开始后劲不足了。"
+    },
+    "zh_short": {
+      "runs": 3,
+      "deterministic": true,
+      "n_tokens": 12,
+      "n_windows": 1,
+      "fp32_token_agree": 12,
+      "fp32_token_agreement_pct": 100.0,
+      "fp32_text_exact": true,
+      "mismatches": [],
+      "mean_ms": 157.48,
+      "ms_per_window": 157.48,
+      "output": "今天天气很好，我们去公园散步吧。你觉得怎么样？"
+    },
+    "en": {
+      "runs": 3,
+      "deterministic": true,
+      "n_tokens": 29,
+      "n_windows": 1,
+      "fp32_token_agree": 29,
+      "fp32_token_agreement_pct": 100.0,
+      "fp32_text_exact": true,
+      "mismatches": [],
+      "mean_ms": 156.58,
+      "ms_per_window": 156.58,
+      "output": "hello, how are you today? i hope everything is fine. what are your plans for the weekend? we could go hiking or just stay home and watch a movie."
+    },
+    "ja": {
+      "runs": 3,
+      "deterministic": true,
+      "n_tokens": 22,
+      "n_windows": 1,
+      "fp32_token_agree": 22,
+      "fp32_token_agreement_pct": 100.0,
+      "fp32_text_exact": true,
+      "mismatches": [],
+      "mean_ms": 156.55,
+      "ms_per_window": 156.55,
+      "output": "今日はいい天気ですね。公園へ散歩に行きませんか？明日は雨が降るそうです。だから，今のうちに出かけましょう。"
+    },
+    "mixed_zh_en": {
+      "runs": 3,
+      "deterministic": true,
+      "n_tokens": 39,
+      "n_windows": 1,
+      "fp32_token_agree": 39,
+      "fp32_token_agreement_pct": 100.0,
+      "fp32_text_exact": true,
+      "mismatches": [],
+      "mean_ms": 156.61,
+      "ms_per_window": 156.61,
+      "output": "今天我们来聊一下 Ascend 310B1 上的语音识别部署。其实最大的问题不是算力，而是内存和标点稳定性。你们有没有遇到过类似的情况呢？"
+    },
+    "zh_multi_window": {
+      "runs": 3,
+      "deterministic": true,
+      "n_tokens": 431,
+      "n_windows": 2,
+      "fp32_token_agree": 431,
+      "fp32_token_agreement_pct": 100.0,
+      "fp32_text_exact": true,
+      "mismatches": [],
+      "mean_ms": 316.24,
+      "ms_per_window": 158.12,
+      "output": "就核心来说，就是要保护演员的表演能量。表演能量是什么呢？其实非常简单，你自己做一个测试啊，就知道了。尝试把眼睛闭上，然后做一个忽然睁开眼睛的动作呀。这个动作一定要充满能量，是让对方感到你的亢奋，感到激动的东西，有一种什么感觉呢？像是我想到了一个能得诺贝尔奖的想法，或者是我想出了一句能成为千古名句的诗。要有这样一种情绪啊，迸发出来在你睁开眼睛的这一瞬间啊，迸发出来然后呢一二三闭上眼睛，然后再猛地睁开眼睛，然后再一二三闭上眼睛。就是这样，不断重复啊。你可以感受一下，你是重复到第几次的时候，发现自己提不起那个能量了。或者你可以把你的测试啊录下来，录一个视频，在视频回放里观察一下，你是在第几次的时候，脸上传达出来的那种能量开始后劲不足了。这其实就是所谓的表演能量。这就是为什么我们不希望演员在剧组的日常生活中啊，消耗掉太多的精神能量。所以主要演员有两个助理啊，有生活助理啊，其实都是正常现象，如果没有的话，制片组就要尽可能照顾好演员的状态，都是为了演员最后能交出好活。当然，我显然并不是说演员就应该带一个警卫排，全天候跟着。你是在演戏，不是要去智取威虎山，你也取不了啊，梁家辉在那儿等着呢。而且梁家辉并不是真的一个人坐高铁啊，他的工作人员只是临时走开了而已。理解了这个概念之后呢，你就知道为什么很多时候导演拍一些耗能的戏啊，拍个三五遍就差不多了，因为再尝试啊，也没有意义，除非明天再来啊，就拍几十条，那种我觉得是没用的，因为两条三条拍没有就没有就是没有，你就回去想办法改剧本，改到他能演为止。那当然有一种特殊情况就是导演故意要利用你的能量耗尽的状态啊。比如在很多经典电影的拍摄花絮里，导演一直不喊卡，一直等到演员彻底耗尽精力，露出最真实，最粗粝，没有滤镜包装的反应，这种状态往往能拍出意想不到的神来之笔。但是在绝大多数正常的影视拍摄现场里，保护演员的表演能量依然是整个剧组最重要的生产管理原则之一。"
+    }
+  },
+  "words_json_smoke_test": {
+    "file": "44174740404-1-30232.words.json",
+    "n_words": 2091,
+    "elapsed_s": 0.3426,
+    "orig_punctuated_words": 99,
+    "restored_punctuated_words": 138
+  }
+}
